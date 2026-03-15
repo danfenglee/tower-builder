@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>堆塔大师 - Tower Builder</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&family=Fredoka+One&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #FF6B35;
+            --secondary: #4ECDC4;
+            --accent: #FFE66D;
+            --dark: #2C3E50;
+            --light: #F7F9FC;
+            --success: #2ECC71;
+            --danger: #E74C3C;
+            --platform: #8B4513;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        .game-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            height: 100vh;
+            max-height: 600px;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5),
+                        0 0 100px rgba(78, 205, 196, 0.2);
+            background: linear-gradient(180deg, 
+                #87CEEB 0%, 
+                #E0F6FF 60%, 
+                #90EE90 85%, 
+                #228B22 100%);
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+        }
+
+        .block-queue {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            pointer-events: auto;
+        }
+
+        .block-queue h3 {
+            font-size: 14px;
+            color: var(--dark);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .block-queue h3::before {
+            content: '📦';
+        }
+
+        .blocks-preview {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            max-width: 180px;
+        }
+
+        .block-preview {
+            width: 30px;
+            height: 30px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+            transition: transform 0.2s, opacity 0.2s;
+        }
+
+        .block-preview.used {
+            opacity: 0.3;
+            transform: scale(0.8);
+        }
+
+        .stats-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 12px 18px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            text-align: center;
+            pointer-events: auto;
+        }
+
+        .level-display {
+            font-family: 'Fredoka One', cursive;
+            font-size: 28px;
+            color: var(--primary);
+            text-shadow: 2px 2px 0 rgba(0,0,0,0.1);
+        }
+
+        .status-text {
+            font-size: 12px;
+            color: var(--dark);
+            margin-top: 4px;
+        }
+
+        .modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s, visibility 0.3s;
+            z-index: 100;
+        }
+
+        .modal.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            padding: 30px 40px;
+            text-align: center;
+            transform: scale(0.8);
+            transition: transform 0.3s;
+            max-width: 90%;
+        }
+
+        .modal.active .modal-content {
+            transform: scale(1);
+        }
+
+        .modal h2 {
+            font-family: 'Fredoka One', cursive;
+            font-size: 32px;
+            margin-bottom: 15px;
+        }
+
+        .modal.success h2 {
+            color: var(--success);
+        }
+
+        .modal.fail h2 {
+            color: var(--danger);
+        }
+
+        .modal p {
+            color: var(--dark);
+            margin-bottom: 20px;
+            font-size: 16px;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 28px;
+            border: none;
+            border-radius: 25px;
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            pointer-events: auto;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), #ff8c5a);
+            color: white;
+            box-shadow: 0 4px 15px rgba(255, 107, 53, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, var(--secondary), #7ee8e0);
+            color: white;
+            box-shadow: 0 4px 15px rgba(78, 205, 196, 0.4);
+        }
+
+        .timer-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            overflow: hidden;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .timer-bar.active {
+            opacity: 1;
+        }
+
+        .timer-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--success), var(--accent));
+            border-radius: 4px;
+            transition: width 0.1s linear;
+            width: 0%;
+        }
+
+        .instructions {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            color: var(--dark);
+            pointer-events: none;
+            opacity: 0.8;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .celebrate {
+            animation: bounce 0.5s ease infinite;
+        }
+
+        /* 移动端适配 */
+        @media (max-width: 600px) {
+            .game-container {
+                border-radius: 0;
+            }
+            
+            #gameCanvas {
+                border-radius: 0;
+            }
+
+            .block-queue {
+                padding: 8px;
+            }
+
+            .block-queue h3 {
+                font-size: 12px;
+            }
+
+            .block-preview {
+                width: 24px;
+                height: 24px;
+                font-size: 8px;
+            }
+
+            .blocks-preview {
+                max-width: 140px;
+            }
+
+            .stats-panel {
+                padding: 8px 12px;
+            }
+
+            .level-display {
+                font-size: 22px;
+            }
+
+            .modal-content {
+                padding: 20px;
+            }
+
+            .modal h2 {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div class="ui-overlay">
+            <div class="block-queue">
+                <h3>待放置方块</h3>
+                <div class="blocks-preview" id="blocksPreview"></div>
+            </div>
+            
+            <div class="stats-panel">
+                <div class="level-display" id="levelDisplay">关卡 1</div>
+                <div class="status-text" id="statusText">拖动方块到目标位置</div>
+            </div>
+        </div>
+
+        <div class="instructions" id="instructions">
+            📱 点击并拖动方块放置 | 🖱️ 按住鼠标拖动放置
+        </div>
+
+        <div class="timer-bar" id="timerBar">
+            <div class="timer-fill" id="timerFill"></div>
+        </div>
+
+        <!-- 开始界面 -->
+        <div class="modal active" id="startModal">
+            <div class="modal-content">
+                <h2>🏗️ 堆塔大师</h2>
+                <p>将所有方块堆叠稳定即可过关！<br>塔必须稳定保持3秒</p>
+                <div class="modal-buttons">
+                    <button class="btn btn-primary" onclick="startGame()">开始游戏</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 成功界面 -->
+        <div class="modal success" id="successModal">
+            <div class="modal-content">
+                <h2>🎉 过关成功！</h2>
+                <p>下一关更精彩！</p>
+                <div class="modal-buttons">
+                    <button class="btn btn-primary" onclick="nextLevel()">下一关</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 失败界面 -->
+        <div class="modal fail" id="failModal">
+            <div class="modal-content">
+                <h2>💥 塔塌了！</h2>
+                <p id="failReason">方块掉落，重新尝试</p>
+                <div class="modal-buttons">
+                    <button class="btn btn-primary" onclick="restartLevel()">重试</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 通关界面 -->
+        <div class="modal success" id="winModal">
+            <div class="modal-content">
+                <h2>🏆 恭喜通关！</h2>
+                <p>你已经是堆塔大师了！</p>
+                <div class="modal-buttons">
+                    <button class="btn btn-primary" onclick="restartGame()">重新开始</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== 游戏配置 ==========
+        const CONFIG = {
+            GRAVITY: 0.5,
+            FRICTION: 0.8,
+            BOUNCE: 0.3,
+            STABILITY_TIME: 3000,
+            BLOCK_SIZE: 50,
+            GROUND_Y: 500,
+            CANVAS_WIDTH: 800,
+            CANVAS_HEIGHT: 600
+        };
+
+        // 方块类型
+        const BLOCK_TYPES = {
+            SQUARE: { width: 50, height: 50, color: '#FF6B35', name: '正方形' },
+            RECT_H: { width: 80, height: 40, color: '#4ECDC4', name: '长方形' },
+            RECT_V: { width: 40, height: 80, color: '#FFE66D', name: '竖条' },
+            SMALL: { width: 35, height: 35, color: '#E74C3C', name: '小方块' },
+            LARGE: { width: 70, height: 70, color: '#9B59B6', name: '大方块' }
+        };
+
+        // 关卡配置
+        const LEVELS = [
+            {
+                blocks: ['SQUARE', 'SQUARE', 'RECT_H', 'SQUARE'],
+                platforms: [{ x: 375, width: 50, y: CONFIG.GROUND_Y }],
+                hint: '把方块堆在平台上!'
+            },
+            {
+                blocks: ['RECT_V', 'SQUARE', 'RECT_H', 'SQUARE', 'SMALL'],
+                platforms: [{ x: 350, width: 100, y: CONFIG.GROUND_Y }],
+                hint: '注意保持平衡!'
+            },
+            {
+                blocks: ['LARGE', 'RECT_H', 'SQUARE', 'RECT_V', 'SMALL', 'SQUARE'],
+                platforms: [
+                    { x: 250, width: 80, y: CONFIG.GROUND_Y },
+                    { x: 470, width: 80, y: CONFIG.GROUND_Y }
+                ],
+                hint: '双平台挑战!'
+            },
+            {
+                blocks: ['SQUARE', 'RECT_H', 'RECT_V', 'SQUARE', 'RECT_H', 'SMALL'],
+                platforms: [{ x: 375, width: 50, y: CONFIG.GROUND_Y - 50 }],
+                hint: '平台变高了!'
+            },
+            {
+                blocks: ['LARGE', 'LARGE', 'RECT_H', 'RECT_H', 'SQUARE', 'SMALL', 'SMALL'],
+                platforms: [
+                    { x: 200, width: 60, y: CONFIG.GROUND_Y },
+                    { x: 375, width: 50, y: CONFIG.GROUND_Y },
+                    { x: 540, width: 60, y: CONFIG.GROUND_Y }
+                ],
+                hint: '三平台终极挑战!'
+            }
+        ];
+
+        // ========== 游戏状态 ==========
+        let canvas, ctx;
+        let currentLevel = 0;
+        let blocks = [];
+        let placedBlocks = [];
+        let platforms = [];
+        let currentBlock = null;
+        let isDragging = false;
+        let dragOffset = { x: 0, y: 0 };
+        let mousePos = { x: 0, y: 0 };
+        let gameState = 'start'; // start, playing, placing, checking, success, fail
+        let stabilityTimer = null;
+        let stabilityStartTime = 0;
+        let animationId = null;
+        let droppedBlocks = [];
+
+        // ========== 初始化 ==========
+        function init() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            
+            // 鼠标/触摸事件
+            canvas.addEventListener('mousedown', onMouseDown);
+            canvas.addEventListener('mousemove', onMouseMove);
+            canvas.addEventListener('mouseup', onMouseUp);
+            canvas.addEventListener('mouseleave', onMouseUp);
+            
+            canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+            canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+            canvas.addEventListener('touchend', onTouchEnd);
+            
+            // 检测设备类型
+            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+            document.getElementById('instructions').textContent = isMobile 
+                ? '📱 点击方块预览，拖动到目标位置释放'
+                : '🖱️ 按住鼠标拖动方块放置';
+        }
+
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            const ratio = CONFIG.CANVAS_WIDTH / CONFIG.CANVAS_HEIGHT;
+            let width = container.clientWidth;
+            let height = container.clientHeight;
+            
+            if (width / height > ratio) {
+                width = height * ratio;
+            } else {
+                height = width / ratio;
+            }
+            
+            canvas.width = CONFIG.CANVAS_WIDTH;
+            canvas.height = CONFIG.CANVAS_HEIGHT;
+            canvas.style.width = width + 'px';
+            canvas.style.height = height + 'px';
+        }
+
+        // ========== 游戏控制 ==========
+        function startGame() {
+            hideModal('startModal');
+            currentLevel = 0;
+            loadLevel(currentLevel);
+            gameState = 'playing';
+            gameLoop();
+        }
+
+        function nextLevel() {
+            hideModal('successModal');
+            currentLevel++;
+            if (currentLevel >= LEVELS.length) {
+                showModal('winModal');
+                return;
+            }
+            loadLevel(currentLevel);
+            gameState = 'playing';
+        }
+
+        function restartLevel() {
+            hideModal('failModal');
+            loadLevel(currentLevel);
+            gameState = 'playing';
+        }
+
+        function restartGame() {
+            hideModal('winModal');
+            currentLevel = 0;
+            loadLevel(currentLevel);
+            gameState = 'playing';
+        }
+
+        function loadLevel(levelIndex) {
+            const level = LEVELS[levelIndex];
+            
+            // 重置状态
+            blocks = [];
+            placedBlocks = [];
+            droppedBlocks = [];
+            platforms = [];
+            currentBlock = null;
+            isDragging = false;
+            stabilityTimer = null;
+            document.getElementById('timerBar').classList.remove('active');
+            document.getElementById('timerFill').style.width = '0%';
+            
+            // 更新UI
+            document.getElementById('levelDisplay').textContent = `关卡 ${levelIndex + 1}`;
+            document.getElementById('statusText').textContent = level.hint || '拖动方块到目标位置';
+            
+            // 创建待放置方块
+            level.blocks.forEach((type, i) => {
+                blocks.push({
+                    type: type,
+                    ...BLOCK_TYPES[type],
+                    x: 50 + (i % 4) * 60,
+                    y: 60 + Math.floor(i / 4) * 60,
+                    vx: 0,
+                    vy: 0,
+                    rotation: 0,
+                    angularVel: 0,
+                    placed: false,
+                    stable: false,
+                    index: i
+                });
+            });
+            
+            // 创建平台
+            platforms = level.platforms.map(p => ({
+                x: p.x,
+                y: p.y,
+                width: p.width,
+                height: 20,
+                color: '#8B4513'
+            }));
+            
+            updateBlockPreview();
+        }
+
+        function updateBlockPreview() {
+            const container = document.getElementById('blocksPreview');
+            container.innerHTML = '';
+            
+            blocks.forEach((block, i) => {
+                const div = document.createElement('div');
+                div.className = 'block-preview' + (block.placed ? ' used' : '');
+                div.style.backgroundColor = block.color;
+                div.textContent = i + 1;
+                container.appendChild(div);
+            });
+        }
+
+        // ========== 输入处理 ==========
+        function getCanvasCoords(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
+        }
+
+        function onMouseDown(e) {
+            if (gameState !== 'playing') return;
+            
+            const pos = getCanvasCoords(e.clientX, e.clientY);
+            mousePos = pos;
+            
+            // 检查是否点击了未放置的方块
+            for (let i = blocks.length - 1; i >= 0; i--) {
+                const block = blocks[i];
+                if (block.placed) continue;
+                
+                if (pos.x >= block.x && pos.x <= block.x + block.width &&
+                    pos.y >= block.y && pos.y <= block.y + block.height) {
+                    currentBlock = block;
+                    isDragging = true;
+                    dragOffset = { x: pos.x - block.x, y: pos.y - block.y };
+                    document.getElementById('statusText').textContent = '拖动到目标位置释放';
+                    break;
+                }
+            }
+        }
+
+        function onMouseMove(e) {
+            const pos = getCanvasCoords(e.clientX, e.clientY);
+            mousePos = pos;
+            
+            if (isDragging && currentBlock) {
+                currentBlock.x = pos.x - dragOffset.x;
+                currentBlock.y = pos.y - dragOffset.y;
+            }
+        }
+
+        function onMouseUp(e) {
+            if (!isDragging || !currentBlock) return;
+            
+            // 放置方块
+            placeBlock(currentBlock);
+            
+            isDragging = false;
+            currentBlock = null;
+        }
+
+        function onTouchStart(e) {
+            e.preventDefault();
+            if (e.touches.length > 0) {
+                const touch = e.touches[0];
+                onMouseDown({ clientX: touch.clientX, clientY: touch.clientY });
+            }
+        }
+
+        function onTouchMove(e) {
+            e.preventDefault();
+            if (e.touches.length > 0) {
+                const touch = e.touches[0];
+                onMouseMove({ clientX: touch.clientX, clientY: touch.clientY });
+            }
+        }
+
+        function onTouchEnd(e) {
+            onMouseUp(e);
+        }
+
+        // ========== 物理系统 ==========
+        function placeBlock(block) {
+            block.placed = true;
+            block.vx = 0;
+            block.vy = 0;
+            block.stable = false;
+            
+            // 限制在画布范围内
+            block.x = Math.max(0, Math.min(CONFIG.CANVAS_WIDTH - block.width, block.x));
+            block.y = Math.max(0, Math.min(CONFIG.CANVAS_HEIGHT - block.height, block.y));
+            
+            placedBlocks.push(block);
+            updateBlockPreview();
+            
+            // 检查是否所有方块都放置完成
+            const remainingBlocks = blocks.filter(b => !b.placed);
+            if (remainingBlocks.length === 0) {
+                document.getElementById('statusText').textContent = '等待稳定性检测...';
+                startStabilityCheck();
+            } else {
+                document.getElementById('statusText').textContent = `还有 ${remainingBlocks.length} 个方块待放置`;
+            }
+        }
+
+        function startStabilityCheck() {
+            gameState = 'checking';
+            stabilityStartTime = Date.now();
+            document.getElementById('timerBar').classList.add('active');
+            document.getElementById('statusText').textContent = '稳定性检测中...';
+        }
+
+        function updatePhysics() {
+            // 更新已放置方块的物理
+            let hasFalling = false;
+            
+            placedBlocks.forEach(block => {
+                // 应用重力
+                block.vy += CONFIG.GRAVITY;
+                
+                // 更新位置
+                block.x += block.vx;
+                block.y += block.vy;
+                
+                // 旋转
+                block.rotation += block.angularVel;
+                block.angularVel *= 0.95;
+                
+                // 摩擦力
+                block.vx *= CONFIG.FRICTION;
+                
+                // 边界检测
+                if (block.x < 0) {
+                    block.x = 0;
+                    block.vx *= -CONFIG.BOUNCE;
+                }
+                if (block.x + block.width > CONFIG.CANVAS_WIDTH) {
+                    block.x = CONFIG.CANVAS_WIDTH - block.width;
+                    block.vx *= -CONFIG.BOUNCE;
+                }
+                
+                // 平台碰撞检测
+                let onPlatform = false;
+                platforms.forEach(platform => {
+                    if (checkPlatformCollision(block, platform)) {
+                        block.y = platform.y - block.height;
+                        block.vy *= -CONFIG.BOUNCE;
+                        if (Math.abs(block.vy) < 1) block.vy = 0;
+                        onPlatform = true;
+                    }
+                });
+                
+                // 方块之间碰撞
+                placedBlocks.forEach(other => {
+                    if (other === block) return;
+                    if (checkBlockCollision(block, other)) {
+                        resolveCollision(block, other);
+                    }
+                });
+                
+                // 地面检测
+                if (block.y + block.height > CONFIG.GROUND_Y) {
+                    block.y = CONFIG.GROUND_Y - block.height;
+                    block.vy *= -CONFIG.BOUNCE;
+                    if (Math.abs(block.vy) < 1) block.vy = 0;
+                    onPlatform = true;
+                }
+                
+                // 检查是否掉落
+                if (block.y > CONFIG.CANVAS_HEIGHT + 50) {
+                    hasFalling = true;
+                    if (!droppedBlocks.includes(block)) {
+                        droppedBlocks.push(block);
+                    }
+                }
+                
+                // 判断稳定性
+                block.stable = Math.abs(block.vx) < 0.5 && 
+                              Math.abs(block.vy) < 0.5 && 
+                              Math.abs(block.angularVel) < 0.01;
+            });
+            
+            return hasFalling;
+        }
+
+        function checkPlatformCollision(block, platform) {
+            return block.x < platform.x + platform.width &&
+                   block.x + block.width > platform.x &&
+                   block.y + block.height > platform.y &&
+                   block.y < platform.y + platform.height &&
+                   block.vy >= 0;
+        }
+
+        function checkBlockCollision(a, b) {
+            return a.x < b.x + b.width &&
+                   a.x + a.width > b.x &&
+                   a.y < b.y + b.height &&
+                   a.y + a.height > b.y;
+        }
+
+        function resolveCollision(a, b) {
+            // 简化碰撞处理 - 推开
+            const overlapX = Math.min(a.x + a.width - b.x, b.x + b.width - a.x);
+            const overlapY = Math.min(a.y + a.height - b.y, b.y + b.height - a.y);
+            
+            if (overlapX < overlapY) {
+                const sign = a.x < b.x ? -1 : 1;
+                a.x += sign * overlapX * 0.5;
+                a.vx = -a.vx * 0.3;
+            } else {
+                const sign = a.y < b.y ? -1 : 1;
+                a.y += sign * overlapY * 0.5;
+                a.vy = -a.vy * 0.3;
+            }
+        }
+
+        // ========== 渲染 ==========
+        function render() {
+            // 清空画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制背景（天空渐变）
+            const bgGradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            bgGradient.addColorStop(0, '#87CEEB');
+            bgGradient.addColorStop(0.6, '#E0F6FF');
+            bgGradient.addColorStop(0.85, '#90EE90');
+            bgGradient.addColorStop(1, '#228B22');
+            ctx.fillStyle = bgGradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制云朵
+            drawClouds();
+            
+            // 绘制地面
+            ctx.fillStyle = '#228B22';
+            ctx.fillRect(0, CONFIG.GROUND_Y, canvas.width, canvas.height - CONFIG.GROUND_Y);
+            
+            // 绘制草地纹理
+            ctx.fillStyle = '#2E8B57';
+            for (let i = 0; i < canvas.width; i += 20) {
+                ctx.fillRect(i, CONFIG.GROUND_Y, 10, 5);
+            }
+            
+            // 绘制平台
+            platforms.forEach(platform => {
+                // 平台阴影
+                ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                ctx.fillRect(platform.x + 3, platform.y + 3, platform.width, platform.height);
+                
+                // 平台主体
+                const platformGradient = ctx.createLinearGradient(platform.x, platform.y, platform.x, platform.y + platform.height);
+                platformGradient.addColorStop(0, '#A0522D');
+                platformGradient.addColorStop(0.5, '#8B4513');
+                platformGradient.addColorStop(1, '#654321');
+                ctx.fillStyle = platformGradient;
+                ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+                
+                // 平台高光
+                ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                ctx.fillRect(platform.x, platform.y, platform.width, 3);
+            });
+            
+            // 绘制已放置的方块
+            placedBlocks.forEach(block => {
+                drawBlock(block);
+            });
+            
+            // 绘制待放置方块
+            blocks.filter(b => !b.placed).forEach(block => {
+                drawBlock(block);
+            });
+            
+            // 绘制拖动时的预览
+            if (isDragging && currentBlock) {
+                ctx.globalAlpha = 0.5;
+                drawBlock(currentBlock);
+                ctx.globalAlpha = 1;
+                
+                // 绘制放置辅助线
+                ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(currentBlock.x + currentBlock.width / 2, 0);
+                ctx.lineTo(currentBlock.x + currentBlock.width / 2, canvas.height);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+        }
+
+        function drawClouds() {
+            ctx.fillStyle = 'rgba(255,255,255,0.8)';
+            const time = Date.now() * 0.0001;
+            
+            // 动态云朵位置
+            const cloudPositions = [
+                { x: 100 + Math.sin(time) * 20, y: 80, size: 40 },
+                { x: 300 + Math.cos(time * 1.2) * 30, y: 60, size: 50 },
+                { x: 550 + Math.sin(time * 0.8) * 25, y: 90, size: 35 },
+                { x: 700 + Math.cos(time * 1.1) * 20, y: 70, size: 45 }
+            ];
+            
+            cloudPositions.forEach(cloud => {
+                drawCloud(cloud.x, cloud.y, cloud.size);
+            });
+        }
+
+        function drawCloud(x, y, size) {
+            ctx.beginPath();
+            ctx.arc(x, y, size * 0.5, 0, Math.PI * 2);
+            ctx.arc(x + size * 0.4, y - size * 0.1, size * 0.4, 0, Math.PI * 2);
+            ctx.arc(x + size * 0.8, y, size * 0.35, 0, Math.PI * 2);
+            ctx.arc(x + size * 0.4, y + size * 0.2, size * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawBlock(block) {
+            ctx.save();
+            
+            // 移动到方块中心进行旋转
+            const centerX = block.x + block.width / 2;
+            const centerY = block.y + block.height / 2;
+            ctx.translate(centerX, centerY);
+            ctx.rotate(block.rotation);
+            ctx.translate(-centerX, -centerY);
+            
+            // 阴影
+            ctx.fillStyle = 'rgba(0,0,0,0.2)';
+            ctx.fillRect(block.x + 3, block.y + 3, block.width, block.height);
+            
+            // 方块渐变
+            const gradient = ctx.createLinearGradient(block.x, block.y, block.x, block.y + block.height);
+            gradient.addColorStop(0, lightenColor(block.color, 20));
+            gradient.addColorStop(0.5, block.color);
+            gradient.addColorStop(1, darkenColor(block.color, 20));
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(block.x, block.y, block.width, block.height);
+            
+            // 边框
+            ctx.strokeStyle = darkenColor(block.color, 40);
+            ctx.lineWidth = 2;
+            ctx.strokeRect(block.x, block.y, block.width, block.height);
+            
+            // 高光
+            ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            ctx.fillRect(block.x + 2, block.y + 2, block.width - 4, 4);
+            
+            // 稳定性指示
+            if (block.placed) {
+                if (block.stable) {
+                    ctx.fillStyle = 'rgba(46, 204, 113, 0.3)';
+                    ctx.fillRect(block.x, block.y, block.width, block.height);
+                } else if (gameState === 'checking') {
+                    ctx.fillStyle = 'rgba(231, 76, 60, 0.2)';
+                    ctx.fillRect(block.x, block.y, block.width, block.height);
+                }
+            }
+            
+            ctx.restore();
+        }
+
+        function lightenColor(color, percent) {
+            const num = parseInt(color.replace('#', ''), 16);
+            const amt = Math.round(2.55 * percent);
+            const R = Math.min(255, (num >> 16) + amt);
+            const G = Math.min(255, ((num >> 8) & 0x00FF) + amt);
+            const B = Math.min(255, (num & 0x0000FF) + amt);
+            return `rgb(${R},${G},${B})`;
+        }
+
+        function darkenColor(color, percent) {
+            const num = parseInt(color.replace('#', ''), 16);
+            const amt = Math.round(2.55 * percent);
+            const R = Math.max(0, (num >> 16) - amt);
+            const G = Math.max(0, ((num >> 8) & 0x00FF) - amt);
+            const B = Math.max(0, (num & 0x0000FF) - amt);
+            return `rgb(${R},${G},${B})`;
+        }
+
+        // ========== 游戏循环 ==========
+        function gameLoop() {
+            if (gameState === 'fail' || gameState === 'success') return;
+            
+            // 物理更新
+            if (gameState === 'checking' || placedBlocks.length > 0) {
+                const hasFalling = updatePhysics();
+                
+                // 检查是否有方块掉落
+                if (hasFalling) {
+                    failGame('方块掉落，塔塌了！');
+                    return;
+                }
+                
+                // 稳定性检测
+                if (gameState === 'checking') {
+                    const elapsed = Date.now() - stabilityStartTime;
+                    const progress = Math.min(100, (elapsed / CONFIG.STABILITY_TIME) * 100);
+                    document.getElementById('timerFill').style.width = progress + '%';
+                    
+                    // 检查所有方块是否稳定
+                    const allStable = placedBlocks.every(b => b.stable);
+                    
+                    if (allStable && elapsed >= CONFIG.STABILITY_TIME) {
+                        successGame();
+                    }
+                }
+            }
+            
+            render();
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function successGame() {
+            gameState = 'success';
+            document.getElementById('timerBar').classList.remove('active');
+            document.getElementById('statusText').textContent = '🎉 过关成功！';
+            setTimeout(() => {
+                showModal('successModal');
+            }, 500);
+        }
+
+        function failGame(reason) {
+            gameState = 'fail';
+            document.getElementById('timerBar').classList.remove('active');
+            document.getElementById('failReason').textContent = reason;
+            document.getElementById('statusText').textContent = '💥 游戏失败';
+            setTimeout(() => {
+                showModal('failModal');
+            }, 500);
+        }
+
+        // ========== UI 函数 ==========
+        function showModal(id) {
+            document.getElementById(id).classList.add('active');
+        }
+
+        function hideModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        // ========== 启动游戏 ==========
+        window.onload = init;
+    </script>
+</body>
+</html>
